@@ -60,3 +60,18 @@ serial_write_char:
     mov al, ah
     out dx, al
     ret
+
+; Write a null-terminated string from CS:SI
+serial_write_string:
+    cld
+
+.next:
+    cs lodsb
+    test al, al
+    jz .done
+
+    call serial_write_char
+    jmp .next
+
+.done:
+    ret

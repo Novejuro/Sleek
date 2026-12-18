@@ -11,14 +11,16 @@ start:
 
     call serial_init
 
-    mov al, 'S'
-    call serial_write_char
+    mov si, message
+    call serial_write_string
 
 .halt:
     hlt
     jmp .halt
 
 %include "firmware/serial.asm"
+
+message db "Hello, Sleek!", 13, 10, 0
 
 times 0xFFF0 - ($ - $$) db 0xFF
 
