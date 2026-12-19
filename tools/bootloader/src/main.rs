@@ -1,7 +1,11 @@
 #![no_std]
 #![no_main]
 
+#[allow(dead_code)]
+#[path = "../../../src/boot/mod.rs"]
+mod boot;
 mod elf;
+mod handoff;
 mod loader;
 mod uefi;
 
@@ -95,15 +99,11 @@ pub unsafe extern "efiapi" fn efi_main(
         Ok(image) => image,
         Err(status) => return status,
     };
-    if image.segments().count() == 0 {
-        return loader::LOAD_ERROR;
-    }
-    let message = *b"Sleek ELF verified\r\n\0";
-    let message = message.map(u16::from);
-
+    let message = (*b"Sleek ELF verified\r\n\0").map(u16::from);
     unsafe {
         let console = (*system_table).con_out;
-        ((*console).output_string)(console, message.as_ptr())
+        ((*console).output_string)(console, message.as_ptr());
+        handoff::start(bs, image_handle, image).unwrap_err()
     }
 }
 
