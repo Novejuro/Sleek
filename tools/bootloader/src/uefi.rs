@@ -29,15 +29,10 @@ pub struct SystemTable {
 /// Initial fields of the UEFI text output protocol.
 #[repr(C)]
 pub struct SimpleTextOutputProtocol {
-    pub reset: unsafe extern "efiapi" fn(
-        *mut SimpleTextOutputProtocol,
-        u8,
-    ) -> usize,
+    pub reset: unsafe extern "efiapi" fn(*mut SimpleTextOutputProtocol, u8) -> usize,
 
-    pub output_string: unsafe extern "efiapi" fn(
-        *mut SimpleTextOutputProtocol,
-        *const u16,
-    ) -> usize,
+    pub output_string:
+        unsafe extern "efiapi" fn(*mut SimpleTextOutputProtocol, *const u16) -> usize,
 }
 
 /// Globally unique identifier defined by UEFI.
@@ -63,13 +58,17 @@ pub struct BootServices {
     pub header: TableHeader,
 
     // Services preceding HandleProtocol.
-    _unused: [usize; 16],
+    _tpl: [usize; 2],
+    pub allocate_pages: unsafe extern "efiapi" fn(u32, u32, usize, *mut u64) -> usize,
+    _free_pages: usize,
+    pub get_memory_map:
+        unsafe extern "efiapi" fn(*mut usize, *mut u8, *mut usize, *mut usize, *mut u32) -> usize,
+    _unused: [usize; 11],
 
-    pub handle_protocol: unsafe extern "efiapi" fn(
-        *mut c_void,
-        *const Guid,
-        *mut *mut c_void,
-    ) -> usize,
+    pub handle_protocol:
+        unsafe extern "efiapi" fn(*mut c_void, *const Guid, *mut *mut c_void) -> usize,
+    _before_exit: [usize; 9],
+    pub exit_boot_services: unsafe extern "efiapi" fn(*mut c_void, usize) -> usize,
 }
 
 /// Initial fields of the UEFI loaded image protocol.
@@ -93,10 +92,8 @@ pub const SIMPLE_FILE_SYSTEM_PROTOCOL_GUID: Guid = Guid {
 #[repr(C)]
 pub struct SimpleFileSystemProtocol {
     pub revision: u64,
-    pub open_volume: unsafe extern "efiapi" fn(
-        *mut SimpleFileSystemProtocol,
-        *mut *mut FileProtocol,
-    ) -> usize,
+    pub open_volume:
+        unsafe extern "efiapi" fn(*mut SimpleFileSystemProtocol, *mut *mut FileProtocol) -> usize,
 }
 
 /// Initial fields of the UEFI file protocol.
@@ -112,9 +109,12 @@ pub struct FileProtocol {
         u64,
     ) -> usize,
 
-    pub close: unsafe extern "efiapi" fn(
-        *mut FileProtocol,
-    ) -> usize,
+    pub close: unsafe extern "efiapi" fn(*mut FileProtocol) -> usize,
+    _delete: usize,
+    pub read: unsafe extern "efiapi" fn(*mut FileProtocol, *mut usize, *mut u8) -> usize,
+    _write: usize,
+    pub get_position: unsafe extern "efiapi" fn(*mut FileProtocol, *mut u64) -> usize,
+    pub set_position: unsafe extern "efiapi" fn(*mut FileProtocol, u64) -> usize,
 }
 
 impl FileProtocol {
@@ -122,6 +122,9 @@ impl FileProtocol {
 }
 
 const _: () = {
+    assert!(core::mem::offset_of!(BootServices, exit_boot_services) == 0xe8);
+    assert!(core::mem::offset_of!(FileProtocol, read) == 0x20);
+    assert!(core::mem::offset_of!(FileProtocol, set_position) == 0x38);
     assert!(core::mem::size_of::<Guid>() == 16);
     assert!(core::mem::offset_of!(BootServices, handle_protocol) == 0x98);
     assert!(core::mem::offset_of!(LoadedImageProtocol, device_handle) == 0x18);

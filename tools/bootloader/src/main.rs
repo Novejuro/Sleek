@@ -1,17 +1,19 @@
 #![no_std]
 #![no_main]
 
+#[allow(dead_code)]
+#[path = "../../../src/boot/mod.rs"]
+mod boot;
+mod elf;
+mod handoff;
+mod loader;
 mod uefi;
 
 use core::ffi::c_void;
 use core::panic::PanicInfo;
 use uefi::{
-    LoadedImageProtocol,
-    FileProtocol,
-    SimpleFileSystemProtocol,
-    SystemTable,
-    LOADED_IMAGE_PROTOCOL_GUID,
-    SIMPLE_FILE_SYSTEM_PROTOCOL_GUID,
+    FileProtocol, LOADED_IMAGE_PROTOCOL_GUID, LoadedImageProtocol,
+    SIMPLE_FILE_SYSTEM_PROTOCOL_GUID, SimpleFileSystemProtocol, SystemTable,
 };
 
 /// UEFI application entry point.
@@ -24,9 +26,7 @@ pub unsafe extern "efiapi" fn efi_main(
     image_handle: *mut c_void,
     system_table: *mut SystemTable,
 ) -> usize {
-    let boot_services = unsafe {
-        (*system_table).boot_services
-    };
+    let boot_services = unsafe { (*system_table).boot_services };
 
     let mut interface: *mut c_void = core::ptr::null_mut();
 
@@ -43,9 +43,7 @@ pub unsafe extern "efiapi" fn efi_main(
     }
 
     let loaded_image = interface.cast::<LoadedImageProtocol>();
-    let device_handle = unsafe {
-        (*loaded_image).device_handle
-    };
+    let device_handle = unsafe { (*loaded_image).device_handle };
 
     let mut interface: *mut c_void = core::ptr::null_mut();
 
@@ -65,9 +63,7 @@ pub unsafe extern "efiapi" fn efi_main(
 
     let mut root: *mut FileProtocol = core::ptr::null_mut();
 
-    let status = unsafe {
-        ((*filesystem).open_volume)(filesystem, &mut root)
-    };
+    let status = unsafe { ((*filesystem).open_volume)(filesystem, &mut root) };
 
     if status != 0 {
         return status;
@@ -94,16 +90,20 @@ pub unsafe extern "efiapi" fn efi_main(
         return status;
     }
 
+    let bs = unsafe { &*boot_services };
+    let result = unsafe { loader::read_kernel(bs, kernel_file) };
     unsafe {
         ((*kernel_file).close)(kernel_file);
     }
-
-    let message = *b"Hello, UEFI! This is Sleek!\r\n\0";
-    let message = message.map(u16::from);
-
+    let image = match result {
+        Ok(image) => image,
+        Err(status) => return status,
+    };
+    let message = (*b"Sleek ELF verified\r\n\0").map(u16::from);
     unsafe {
         let console = (*system_table).con_out;
-        ((*console).output_string)(console, message.as_ptr())
+        ((*console).output_string)(console, message.as_ptr());
+        handoff::start(bs, image_handle, image).unwrap_err()
     }
 }
 
