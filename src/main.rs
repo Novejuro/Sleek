@@ -1,6 +1,7 @@
 #![no_std]
 #![no_main]
 
+mod boot;
 mod panic;
 
 /// Kernel entry point.
