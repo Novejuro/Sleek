@@ -81,9 +81,51 @@ pub struct LoadedImageProtocol {
     pub device_handle: *mut c_void,
 }
 
+/// Identifies the UEFI Simple File System Protocol.
+pub const SIMPLE_FILE_SYSTEM_PROTOCOL_GUID: Guid = Guid {
+    data1: 0x964E5B22,
+    data2: 0x6459,
+    data3: 0x11D2,
+    data4: [0x8E, 0x39, 0x00, 0xA0, 0xC9, 0x69, 0x72, 0x3B],
+};
+
+/// Provides access to a UEFI file system.
+#[repr(C)]
+pub struct SimpleFileSystemProtocol {
+    pub revision: u64,
+    pub open_volume: unsafe extern "efiapi" fn(
+        *mut SimpleFileSystemProtocol,
+        *mut *mut FileProtocol,
+    ) -> usize,
+}
+
+/// Initial fields of the UEFI file protocol.
+#[repr(C)]
+pub struct FileProtocol {
+    pub revision: u64,
+
+    pub open: unsafe extern "efiapi" fn(
+        *mut FileProtocol,
+        *mut *mut FileProtocol,
+        *const u16,
+        u64,
+        u64,
+    ) -> usize,
+
+    pub close: unsafe extern "efiapi" fn(
+        *mut FileProtocol,
+    ) -> usize,
+}
+
+impl FileProtocol {
+    pub const MODE_READ: u64 = 0x0000000000000001;
+}
+
 const _: () = {
     assert!(core::mem::size_of::<Guid>() == 16);
     assert!(core::mem::offset_of!(BootServices, handle_protocol) == 0x98);
     assert!(core::mem::offset_of!(LoadedImageProtocol, device_handle) == 0x18);
     assert!(core::mem::offset_of!(SystemTable, boot_services) == 0x60);
+    assert!(core::mem::offset_of!(FileProtocol, open) == 0x08);
+    assert!(core::mem::offset_of!(FileProtocol, close) == 0x10);
 };
