@@ -5,7 +5,11 @@ mod uefi;
 
 use core::ffi::c_void;
 use core::panic::PanicInfo;
-use uefi::SystemTable;
+use uefi::{
+    LoadedImageProtocol,
+    SystemTable,
+    LOADED_IMAGE_PROTOCOL_GUID
+};
 
 /// UEFI application entry point.
 ///
@@ -14,9 +18,32 @@ use uefi::SystemTable;
 /// and a valid console output protocol.
 #[unsafe(no_mangle)]
 pub unsafe extern "efiapi" fn efi_main(
-    _image_handle: *mut c_void,
+    image_handle: *mut c_void,
     system_table: *mut SystemTable,
 ) -> usize {
+    let boot_services = unsafe {
+        (*system_table).boot_services
+    };
+
+    let mut interface: *mut c_void = core::ptr::null_mut();
+
+    let status = unsafe {
+        ((*boot_services).handle_protocol)(
+            image_handle,
+            &LOADED_IMAGE_PROTOCOL_GUID,
+            &mut interface,
+        )
+    };
+
+    if status != 0 {
+        return status;
+    }
+
+    let loaded_image = interface.cast::<LoadedImageProtocol>();
+    let device_handle = unsafe {
+        (*loaded_image).device_handle
+    };
+
     let message = *b"Hello, UEFI! This is Sleek!\r\n\0";
     let message = message.map(u16::from);
 
