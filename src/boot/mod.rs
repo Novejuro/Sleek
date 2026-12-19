@@ -1,5 +1,7 @@
+pub mod framebuffer;
 pub mod memory;
 
+use framebuffer::FramebufferInfo;
 use memory::MemoryMap;
 
 /// Magic number identifying the Sleek boot protocol
@@ -21,6 +23,7 @@ pub struct BootInfoHeader {
 pub struct BootInfo {
     pub header: BootInfoHeader,
     pub memory_map: MemoryMap,
+    pub framebuffer: FramebufferInfo,
 }
 
 impl BootInfo {
@@ -34,5 +37,5 @@ impl BootInfo {
 
 const _: () = {
     assert!(core::mem::size_of::<BootInfoHeader>() == 16);
-    assert!(core::mem::size_of::<BootInfo>() == 32);
+    assert!(core::mem::size_of::<BootInfo>() == 64);
 };
