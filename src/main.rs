@@ -4,8 +4,10 @@
 mod arch;
 mod boot;
 mod panic;
+mod drivers;
 
 use boot::BootInfo;
+use drivers::serial::SerialPort;
 
 /// Kernel entry point.
 #[unsafe(no_mangle)]
@@ -20,6 +22,13 @@ pub unsafe extern "sysv64" fn kernel_entry(boot_info: *const BootInfo) -> ! {
 
     if !boot_info.is_valid() {
         panic!("Invalid boot information");
+    }
+
+    let mut serial = SerialPort::new(0x3F8);
+
+    unsafe {
+        serial.init();
+        serial.write_byte(b'S');
     }
 
     loop {
